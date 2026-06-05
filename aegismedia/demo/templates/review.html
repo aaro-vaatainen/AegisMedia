@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="panel">
+  <h1>Review Queue</h1>
+  <div class="review-list">
+    {% for item in items %}
+    <article class="review-row">
+      <div class="preview">
+        {% if item.outputs %}
+        <img src="/demo/media/{{ item.media_id }}/outputs/{{ item.outputs[0].variant_id }}" alt="{{ item.media_id }}">
+        {% endif %}
+      </div>
+      <div>
+        <strong>{{ item.media_id }}</strong>
+        <span>{{ item.flow_id }} · {{ item.user_id }} · risk {{ item.risk_score }}</span>
+      </div>
+      <form action="/demo/review/{{ item.media_id }}/approve" method="post">
+        <button type="submit">Approve</button>
+      </form>
+      <form action="/demo/review/{{ item.media_id }}/reject" method="post">
+        <button class="danger" type="submit">Reject</button>
+      </form>
+    </article>
+    {% else %}
+    <p>No items awaiting review.</p>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

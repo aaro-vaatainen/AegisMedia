@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="panel">
+  <h1>Media Processing Demo</h1>
+  <form action="/demo/upload" method="post" enctype="multipart/form-data" class="form-grid">
+    <label>
+      File
+      <input type="file" name="file" accept="image/jpeg,image/png,image/webp,image/heic" required>
+    </label>
+    <label>
+      Flow
+      <select name="flow_id">
+        {% for flow_id, flow in flows.items() %}
+        <option value="{{ flow_id }}">{{ flow_id }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <label>
+      User ID
+      <input type="text" name="user_id" value="test_user" required>
+    </label>
+    <label>
+      Username
+      <input type="text" name="username" value="demo">
+    </label>
+    <label>
+      Claimed Country
+      <input type="text" name="claimed_country" value="FI">
+    </label>
+    <label>
+      Claimed Region
+      <input type="text" name="claimed_region" value="">
+    </label>
+    <label class="wide">
+      Consent Flags JSON
+      <textarea name="consent_flags" rows="4">{}</textarea>
+    </label>
+    <label class="wide">
+      Upstream Context JSON
+      <textarea name="upstream_context" rows="4">{}</textarea>
+    </label>
+    <div class="actions wide">
+      <button type="submit">Process Upload</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

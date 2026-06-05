@@ -1,0 +1,306 @@
+x-policy-low-operational: &policy_low_operational
+  collect: true
+  purpose: "file validation and output generation"
+  legal_basis: "contract"
+  personal_data: false
+  sensitivity: "low"
+  retention: "same_as_media"
+  exportable: true
+  erasable: true
+  encryption_scope: "media"
+  send_to_analytics: true
+  used_for_automated_risk_scoring: false
+  can_trigger_manual_review: false
+  can_trigger_account_level_escalation: false
+
+x-policy-personal-moderation: &policy_personal_moderation
+  collect: true
+  purpose: "abuse prevention, moderation, and trust safety review"
+  legal_basis: "legitimate_interest"
+  personal_data: true
+  sensitivity: "medium"
+  retention: "14d"
+  exportable: true
+  erasable: true
+  encryption_scope: "user"
+  send_to_analytics: false
+  used_for_automated_risk_scoring: true
+  can_trigger_manual_review: true
+  can_trigger_account_level_escalation: false
+
+project:
+  id: "aegismedia-dev"
+  name: "AegisMedia Development"
+  instance_mode: "single_project"
+  api:
+    bind_host: "0.0.0.0"
+    internal_only: true
+    require_api_key: true
+  storage:
+    adapter: "local"
+    base_path: "./data/storage"
+  database:
+    adapter: "sqlite"
+    path: "./data/aegismedia.sqlite"
+  crypto:
+    mode: "envelope"
+    dev_master_key_env: "AEGISMEDIA_MASTER_KEY"
+    user_key_strategy: "per_user"
+    allow_recovery_bundle: true
+    deletion_pending_days: 14
+  analytics:
+    enabled: true
+    adapters:
+      - "database"
+      - "file"
+    future_http_encrypted_adapter:
+      enabled: false
+
+flows:
+  post_image:
+    description: "Vertical public post image flow for an NSFW-capable user content platform."
+    processing_mode: "sync"
+    allowed_mime_types:
+      - "image/jpeg"
+      - "image/png"
+      - "image/webp"
+      - "image/heic"
+    max_file_size_mb: 25
+    original_retention_days: 14
+    output:
+      canonical_format: "webp"
+      strip_metadata: true
+      variants:
+        - id: "post_full_clean"
+          max_width: 2048
+          max_height: 2048
+          preserve_aspect_ratio: true
+          watermark: false
+        - id: "post_feed_vertical"
+          width: 1080
+          height: 1920
+          mode: "letterbox_or_crop"
+          background: "black"
+          add_letterbox_text: true
+          letterbox_text_template_top: "@{username}"
+          letterbox_text_template_bottom: "aegismedia.local"
+          watermark: true
+        - id: "post_thumbnail"
+          width: 400
+          height: 711
+          mode: "cover"
+          watermark: true
+        - id: "blur_placeholder"
+          width: 32
+          height: 57
+          mode: "cover"
+          blur: true
+          watermark: false
+    watermark:
+      visible:
+        enabled: true
+        text: "aegismedia.local"
+        placement: "bottom_right"
+        opacity: 0.35
+        margin: 24
+      metadata:
+        enabled: true
+        fields:
+          source: "AegisMedia"
+          project: "aegismedia-dev"
+          flow: "post_image"
+      forensic:
+        enabled: false
+        module: "forensic_watermark_stub"
+    modules:
+      - "mime_validate"
+      - "metadata_extract"
+      - "exif_extract"
+      - "perceptual_hash"
+      - "duplicate_hash"
+      - "qr_detect"
+      - "regex_detector"
+      - "ocr_stub"
+      - "nsfw_classifier_stub"
+      - "ai_image_detector_stub"
+      - "risk_scoring"
+      - "sanitize_raster"
+      - "exif_strip"
+      - "convert_webp"
+      - "letterbox"
+      - "visible_watermark"
+      - "metadata_watermark"
+    moderation:
+      nsfw:
+        mode: "classify_and_score"
+        allow_nsfw: true
+        reject_extreme_unknown_categories: false
+      qr:
+        reject_if_found: true
+        public_reason: "Image contains a QR code."
+      ocr:
+        enabled: false
+        future_enabled: true
+        reject_patterns:
+          - "phone_number"
+          - "telegram"
+          - "discord_invite"
+          - "external_payment_link"
+      risk_thresholds:
+        approve_below: 40
+        review_at_or_above: 40
+        reject_at_or_above: 90
+    metadata_policy:
+      default_collect: false
+      fields:
+        mime_type:
+          <<: *policy_low_operational
+        width:
+          <<: *policy_low_operational
+        height:
+          <<: *policy_low_operational
+        image_mode:
+          <<: *policy_low_operational
+        camera_make:
+          <<: *policy_personal_moderation
+        camera_model:
+          <<: *policy_personal_moderation
+        exif_datetime_original:
+          <<: *policy_personal_moderation
+          purpose: "abuse prevention and moderation review"
+        gps_present:
+          <<: *policy_personal_moderation
+          sensitivity: "medium"
+          retention: "same_as_media"
+          send_to_analytics: true
+        gps_exact:
+          collect: true
+          purpose: "abuse prevention, location consistency checks, and legally required incident review"
+          legal_basis: "legitimate_interest"
+          personal_data: true
+          sensitivity: "high"
+          retention: "14d"
+          exportable: true
+          erasable: true
+          encryption_scope: "user_high_sensitivity"
+          send_to_analytics: false
+          used_for_automated_risk_scoring: true
+          can_trigger_manual_review: true
+          can_trigger_account_level_escalation: false
+          notes: "Exact GPS is high sensitivity and must stay out of normal logs."
+        perceptual_hash:
+          <<: *policy_personal_moderation
+          retention: "account_lifetime_or_until_erasure"
+          send_to_analytics: true
+        duplicate_hash:
+          <<: *policy_personal_moderation
+          retention: "account_lifetime_or_until_erasure"
+          send_to_analytics: true
+        regex_hits:
+          <<: *policy_personal_moderation
+          purpose: "detect contact, payment, or external invite patterns in upstream context"
+        risk_score:
+          <<: *policy_personal_moderation
+          purpose: "automated risk scoring and moderation routing"
+        decision_recommendation:
+          <<: *policy_personal_moderation
+          purpose: "moderation routing and policy decision tracking"
+
+  profile_avatar:
+    description: "Profile avatar flow."
+    processing_mode: "sync"
+    allowed_mime_types:
+      - "image/jpeg"
+      - "image/png"
+      - "image/webp"
+      - "image/heic"
+    max_file_size_mb: 8
+    original_retention_days: 14
+    output:
+      canonical_format: "webp"
+      strip_metadata: true
+      variants:
+        - id: "avatar_512"
+          width: 512
+          height: 512
+          mode: "cover"
+          watermark: false
+        - id: "avatar_128"
+          width: 128
+          height: 128
+          mode: "cover"
+          watermark: false
+    watermark:
+      visible:
+        enabled: false
+    modules:
+      - "mime_validate"
+      - "metadata_extract"
+      - "exif_extract"
+      - "perceptual_hash"
+      - "duplicate_hash"
+      - "qr_detect"
+      - "nsfw_classifier_stub"
+      - "risk_scoring"
+      - "sanitize_raster"
+      - "exif_strip"
+      - "convert_webp"
+      - "crop"
+    moderation:
+      nsfw:
+        mode: "flow_specific"
+        allow_nsfw: false
+        review_if_nsfw: true
+      qr:
+        reject_if_found: true
+        public_reason: "Image contains a QR code."
+      risk_thresholds:
+        approve_below: 30
+        review_at_or_above: 30
+        reject_at_or_above: 80
+    metadata_policy:
+      default_collect: false
+      fields:
+        mime_type:
+          <<: *policy_low_operational
+        width:
+          <<: *policy_low_operational
+        height:
+          <<: *policy_low_operational
+        image_mode:
+          <<: *policy_low_operational
+        camera_make:
+          <<: *policy_personal_moderation
+        camera_model:
+          <<: *policy_personal_moderation
+        exif_datetime_original:
+          <<: *policy_personal_moderation
+        gps_present:
+          <<: *policy_personal_moderation
+          retention: "same_as_media"
+        gps_exact:
+          collect: true
+          purpose: "abuse prevention and account safety review"
+          legal_basis: "legitimate_interest"
+          personal_data: true
+          sensitivity: "high"
+          retention: "14d"
+          exportable: true
+          erasable: true
+          encryption_scope: "user_high_sensitivity"
+          send_to_analytics: false
+          used_for_automated_risk_scoring: true
+          can_trigger_manual_review: true
+          can_trigger_account_level_escalation: false
+        perceptual_hash:
+          <<: *policy_personal_moderation
+          retention: "account_lifetime_or_until_erasure"
+        duplicate_hash:
+          <<: *policy_personal_moderation
+          retention: "account_lifetime_or_until_erasure"
+        risk_score:
+          <<: *policy_personal_moderation
+          purpose: "automated risk scoring and moderation routing"
+        decision_recommendation:
+          <<: *policy_personal_moderation
+          purpose: "moderation routing and policy decision tracking"

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="panel">
+  <h1>Result</h1>
+  <div class="summary-grid">
+    <div><span>Media ID</span><strong>{{ result.media_id }}</strong></div>
+    <div><span>Status</span><strong>{{ result.status }}</strong></div>
+    <div><span>Review</span><strong>{{ result.review_status }}</strong></div>
+    <div><span>Risk</span><strong>{{ result.risk_score }}</strong></div>
+  </div>
+  {% if result.public_message %}
+  <p class="notice">{{ result.public_message }}</p>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>Outputs</h2>
+  <div class="outputs">
+    {% for output in result.outputs %}
+    <article class="output-card">
+      <img src="/demo/media/{{ result.media_id }}/outputs/{{ output.variant_id }}" alt="{{ output.variant_id }}">
+      <div>
+        <strong>{{ output.variant_id }}</strong>
+        <span>{{ output.width }} x {{ output.height }} WebP</span>
+      </div>
+    </article>
+    {% else %}
+    <p>No output variants were generated.</p>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="panel">
+  <h2>Collected Fields</h2>
+  <p>{{ result.analysis_summary.collected_fields | join(", ") }}</p>
+</section>
+
+<section class="panel">
+  <h2>Raw JSON</h2>
+  <pre>{{ raw_json }}</pre>
+</section>
+{% endblock %}

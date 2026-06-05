@@ -1,0 +1,6 @@
+# Example project-specific overlay placeholder.
+# The root config/aegismedia.example.yaml contains the active Sneaki-like post_image flow.
+project_id: "sneaki-dev"
+flows:
+  - "post_image"
+  - "profile_avatar"

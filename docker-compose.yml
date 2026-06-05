@@ -1,0 +1,21 @@
+services:
+  aegismedia-api:
+    build: .
+    env_file:
+      - .env
+    environment:
+      AEGISMEDIA_CONFIG: /app/config/aegismedia.example.yaml
+    volumes:
+      - aegismedia-data:/app/data
+      - ./config:/app/config:ro
+    ports:
+      - "127.0.0.1:8000:8000"
+    networks:
+      - aegismedia-internal
+
+volumes:
+  aegismedia-data:
+
+networks:
+  aegismedia-internal:
+    internal: true
